@@ -1,6 +1,6 @@
-# CLAUDE.md
+# AGENTS.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file provides guidance to AI coding agents when working with code in this repository.
 
 ## Project Overview
 
@@ -142,6 +142,28 @@ npm run test:watch --prefix packages/api  # Watch mode
 ```
 
 Ingest tests are in `packages/ingest/src/test/`: unit tests, and real result screens with the answers the legacy Python API gave (`screens/`, see its README). `npm run test:ingest` runs them under c8 and fails below 100% of lines, statements and functions. Branches are printed but not enforced: tsx compiles with esbuild, whose helpers show up as uncovered branches at line 1 and at a module's last export
+
+## Checks, Commits and PRs
+
+These mirror the pumpking board-build workflow so manual agent sessions follow the same rules.
+
+- Keep the diff focused on the task; don't add unrelated refactors or generated churn.
+- Run the checks that cover the change:
+  - the relevant test suite (`npm run test:api`, `npm run test:ingest` or `npm run test:bot` — never two at the same time, they share your test DB)
+  - type checks (`npm run ts`) and lint for the packages you touched
+  - `npm run build:web` when `packages/web` changed
+  - Don't run migrations against the dev DB `pumpking`: every worker shares it. Tests use your test DB.
+- Commit with conventional-commit subjects like `feat(ranking): ...`. No `Co-Authored-By` trailer and no Claude attribution anywhere.
+- Pull requests:
+  - Title: a conventional-commit subject.
+  - Body: what changed and why, how it was verified, and a `Before / After` section with screenshots when the change is visible in the web app. No "Generated with Claude Code" footer or attribution.
+  - If the PR closes an issue or board card, start the body with `Closes #<issue>` on its own line.
+- Screenshots, when the change is visible in the web app. Take before (`master`) and after (this branch) of the same pages, with the same data and viewport, using `agent-browser`.
+  - After: start `npm start` (API on :3001, web on :3000) in the background and wait until both answer. Take the screenshots, then stop both servers.
+  - Before: do the same on `master` (run `git pull --ff-only` first).
+  - If a page needs a logged-in user, insert a row into the dev DB's `sessions` table for a player, set the cookie `session=<id>` for localhost:3000, and delete the row when done. Don't use the app's dev login: it deletes that player's other sessions.
+  - If the after state needs a migration that isn't on `master`, skip the screenshots and say why in the PR.
+  - For a board card, upload them to the orphan branch `pr-assets/<issue>`: in a new temp directory run `git init -q -b pr-assets/<issue>`, copy the images in, commit, then `git push -f "$(git -C /workspace/personal/repos/pumpking remote get-url origin)" HEAD:pr-assets/<issue>` and embed each as `https://raw.githubusercontent.com/grumd/pumpking/pr-assets/<issue>/<file>`. For manual PRs, upload them as GitHub attachments and embed them in the `Before / After` section.
 
 ## Trello
 
