@@ -136,6 +136,7 @@ export const ua = {
   TOURNAMENT_CHART: 'Турнір',
   TOURNAMENT_RESULT: 'Зараховується в турнір',
   TOURNAMENT_SELECT: 'Турнір',
+  TOURNAMENT_BEST_3: 'кращі 3',
   SKILL: 'рівень',
 
   HIDE_UNSELECTED: 'сховати невибраних',

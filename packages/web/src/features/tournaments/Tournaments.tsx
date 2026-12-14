@@ -115,7 +115,7 @@ const BracketView = ({ bracket, playerId }: { bracket: Bracket; playerId?: numbe
                       #{index + 1}
                     </Table.Th>
                   ))}
-                  <Table.Th ta="right">{lang.TOTAL}</Table.Th>
+                  <Table.Th ta="right">{lang.TOURNAMENT_BEST_3}</Table.Th>
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
@@ -193,7 +193,7 @@ const PlayerSummary = ({ tournament, playerId }: { tournament: Tournament; playe
       {entry && entry.charts.length > 0 && (
         <>
           {' · '}
-          {lang.TOURNAMENT_PLACE}: <b>{entry.rank ?? '–'}</b> · {lang.TOTAL}:{' '}
+          {lang.TOURNAMENT_PLACE}: <b>{entry.rank ?? '–'}</b> · {lang.TOURNAMENT_BEST_3}:{' '}
           <b>{formatScore(entry.total)}</b>
         </>
       )}

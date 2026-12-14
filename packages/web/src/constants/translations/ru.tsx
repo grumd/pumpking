@@ -136,6 +136,7 @@ export const ru = {
   TOURNAMENT_CHART: 'Турнир',
   TOURNAMENT_RESULT: 'Засчитывается в турнир',
   TOURNAMENT_SELECT: 'Турнир',
+  TOURNAMENT_BEST_3: 'лучшие 3',
   SKILL: 'уровень',
 
   HIDE_UNSELECTED: 'скрыть невыбранных',

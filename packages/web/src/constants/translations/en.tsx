@@ -142,6 +142,7 @@ export const en = {
   TOURNAMENT_CHART: 'Tournament',
   TOURNAMENT_RESULT: 'Counts for the tournament',
   TOURNAMENT_SELECT: 'Tournament',
+  TOURNAMENT_BEST_3: 'best 3',
   SKILL: 'skill',
 
   HIDE_UNSELECTED: 'hide unselected',

@@ -147,6 +147,7 @@ export const pl: BaseTranslation = {
   TOURNAMENT_CHART: 'Turniej',
   TOURNAMENT_RESULT: 'Liczy się do turnieju',
   TOURNAMENT_SELECT: 'Turniej',
+  TOURNAMENT_BEST_3: 'najlepsze 3',
   SKILL: 'poziom',
 
   HIDE_UNSELECTED: 'ukryj niezaznaczone',
