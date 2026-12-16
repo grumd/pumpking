@@ -1,10 +1,10 @@
 import { db } from '@pumpking/database/db';
 import { assert } from 'chai';
-import { TOURNAMENT_BRACKETS, type BracketCode } from 'constants/tournaments';
+import { TOURNAMENT_BRACKETS, type BracketCode, type ChartCategory } from 'constants/tournaments';
 import { sql } from 'kysely';
 import { getChart } from 'services/charts/chartsSearch';
 import { getPlayersStats } from 'services/players/players';
-import { poolChartIds } from 'services/tournaments/eligibility';
+import { chartPool } from 'services/tournaments/eligibility';
 import { createTournament, endTournaments } from 'services/tournaments/lifecycle';
 import { bracketForSkill, rankLeaderboard, skillLevel } from 'services/tournaments/rules';
 import { getPlayerAwards, getTournament, joinBracket } from 'services/tournaments/tournament';
@@ -16,26 +16,49 @@ const MIXES = [26, 27, 28];
 const LEVELS = [11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22];
 const PER_SLOT = 4;
 
-const poolCharts = LEVELS.flatMap((level) =>
-  (['S', 'D'] as const).flatMap((type) =>
-    Array.from({ length: PER_SLOT }, (_, i) => ({
-      id: 1000 + level * 10 + (type === 'D' ? 5 : 0) + i,
-      level,
-      type,
-    }))
-  )
-);
-const chartAt = (level: number, type: 'S' | 'D', i = 0) =>
-  poolCharts.find((c) => c.level === level && c.type === type && c.id % 5 === i)!.id;
+interface SeedChart {
+  id: number;
+  level: number;
+  type: 'S' | 'D';
+  mixes: number[];
+  interpolated: number | null;
+}
+
+const makeCharts = (
+  base: number,
+  mixes: number[],
+  nullDifficultyAt: number | null = null
+): SeedChart[] =>
+  LEVELS.flatMap((level) =>
+    (['S', 'D'] as const).flatMap((type) =>
+      Array.from({ length: PER_SLOT }, (_, i) => ({
+        id: base + level * 10 + (type === 'D' ? 5 : 0) + i,
+        level,
+        type,
+        mixes,
+        interpolated: i === nullDifficultyAt ? null : level + 0.4,
+      }))
+    )
+  );
+
+const poolCharts = makeCharts(1000, MIXES);
+const phoenixCharts = makeCharts(5000, [27, 28]);
+const phoenix2Charts = makeCharts(9000, [28], 0);
+const allCharts = [...poolCharts, ...phoenixCharts, ...phoenix2Charts];
+const chartMixes = new Map(allCharts.map((c) => [c.id, c.mixes]));
+
+const chartIn = (charts: SeedChart[], level: number, type: 'S' | 'D', i = 0) =>
+  charts.find((c) => c.level === level && c.type === type && c.id % 5 === i)!.id;
+const chartAt = (level: number, type: 'S' | 'D', i = 0) => chartIn(poolCharts, level, type, i);
 
 const instanceId = (sharedChartId: number, mix: number) => sharedChartId * 100 + mix;
 
 const seedPool = async () => {
   const charts = [
-    ...poolCharts.map((c) => ({ ...c, mixes: MIXES })),
-    { id: 2001, level: 13, type: 'S' as const, mixes: [26, 27] },
-    { id: 2002, level: 13, type: 'COOP' as const, mixes: MIXES },
-    { id: 2003, level: 13, type: 'HD' as const, mixes: MIXES },
+    ...allCharts,
+    { id: 2001, level: 13, type: 'S' as const, mixes: [26, 27], interpolated: 13.4 },
+    { id: 2002, level: 13, type: 'COOP' as const, mixes: MIXES, interpolated: 13.4 },
+    { id: 2003, level: 13, type: 'HD' as const, mixes: MIXES, interpolated: 13.4 },
   ];
   await db
     .insertInto('shared_charts')
@@ -45,7 +68,7 @@ const seedPool = async () => {
         track: 1,
         index_in_track: c.id,
         type: c.type,
-        interpolated_difficulty: c.level + 0.4,
+        interpolated_difficulty: c.interpolated,
       }))
     )
     .execute();
@@ -58,14 +81,20 @@ const seedPool = async () => {
           track: 1,
           shared_chart: c.id,
           mix,
-          label: `${c.type}${c.level + mix - 26}`,
-          level: c.level + mix - 26,
+          label: `${c.type}${c.level}`,
+          level: c.level,
           max_total_steps: 100,
           min_total_steps: 100,
         }))
       )
     )
     .execute();
+};
+
+const defaultMix = (sharedChartId: number) => {
+  const mixes = chartMixes.get(sharedChartId);
+  if (!mixes) return 27;
+  return mixes.includes(27) ? 27 : mixes.includes(28) ? 28 : 26;
 };
 
 const addResult = (
@@ -75,7 +104,7 @@ const addResult = (
   gained: string,
   extra: Partial<{ mix: number; exact_gain_date: 0 | 1; mods_list: string; is_hidden: number }> = {}
 ) => {
-  const mix = extra.mix ?? 27;
+  const mix = extra.mix ?? defaultMix(sharedChartId);
   return db
     .insertInto('results')
     .values({
@@ -205,9 +234,65 @@ describe('Tournaments', () => {
       ]);
     });
 
-    it('only draws S/D charts that exist in every supported mix', async () => {
-      const ids = (await poolChartIds().execute()).map((r) => r.shared_chart).sort();
-      assert.deepEqual(ids, poolCharts.map((c) => c.id).sort());
+    it('derives chart categories and resolves missing difficulty from the newest instance', async () => {
+      await db
+        .insertInto('shared_charts')
+        .values({
+          id: 2500,
+          track: 1,
+          index_in_track: 2500,
+          type: 'S',
+          interpolated_difficulty: null,
+        })
+        .execute();
+      await db
+        .insertInto('chart_instances')
+        .values([
+          {
+            id: instanceId(2500, 27),
+            track: 1,
+            shared_chart: 2500,
+            mix: 27,
+            label: 'S14',
+            level: 14,
+            max_total_steps: 100,
+            min_total_steps: 100,
+          },
+          {
+            id: instanceId(2500, 28),
+            track: 1,
+            shared_chart: 2500,
+            mix: 28,
+            label: 'S16',
+            level: 16,
+            max_total_steps: 100,
+            min_total_steps: 100,
+          },
+        ])
+        .execute();
+
+      const charts = new Map((await chartPool().execute()).map((c) => [c.id, c]));
+      assert.deepEqual(
+        [
+          charts.get(chartAt(13, 'S'))!.category,
+          charts.get(chartIn(phoenixCharts, 13, 'S'))!.category,
+          charts.get(chartIn(phoenix2Charts, 13, 'S'))!.category,
+        ],
+        ['XX', 'Phoenix', 'Phoenix2']
+      );
+      assert.deepEqual(
+        [
+          charts.get(chartAt(13, 'S'))!.level,
+          charts.get(chartIn(phoenixCharts, 13, 'S'))!.level,
+          charts.get(chartIn(phoenix2Charts, 13, 'S', 0))!.level,
+        ],
+        [13, 13, 13]
+      );
+      assert.deepEqual([charts.get(2500)!.category, charts.get(2500)!.level], ['Phoenix', 16]);
+      assert.isNull(charts.get(2001)!.category);
+      assert.isUndefined(charts.get(2002));
+      assert.isUndefined(charts.get(2003));
+      assert.isNull(charts.get(1)!.category);
     });
 
     it('creates the month with its brackets and a ladder pool per bracket', async () => {
@@ -232,23 +317,29 @@ describe('Tournaments', () => {
       });
 
       const pool = await getPool(id);
+      const meta = new Map((await chartPool().execute()).map((c) => [c.id, c]));
       for (const bracket of TOURNAMENT_BRACKETS) {
         const charts = pool.filter((c) => c.code === bracket.code);
-        const slots = (list: { level: number; type: string }[]) =>
-          list.map((s) => `${s.type}${s.level}`).sort();
+        assert.lengthOf(charts, 9);
+        assert.equal(new Set(charts.map((c) => c.shared_chart_id)).size, 9);
+        const slotKey = (category: string, level: number, type: string) =>
+          `${category}:${type}${level}`;
         assert.deepEqual(
-          slots(charts.map((c) => ({ level: c.ladder_level, type: c.ladder_type }))),
-          slots(bracket.ladder),
+          charts
+            .map((c) => {
+              const source = meta.get(c.shared_chart_id)!;
+              assert.equal(source.level, c.ladder_level);
+              return slotKey(source.category!, c.ladder_level, c.ladder_type);
+            })
+            .sort(),
+          bracket.ladder.map((slot) => slotKey(slot.category, slot.level, slot.type)).sort(),
           bracket.code
         );
-        assert.equal(new Set(charts.map((c) => c.shared_chart_id)).size, 6);
+        const counts = { XX: 0, Phoenix: 0, Phoenix2: 0 };
         for (const chart of charts) {
-          const source = poolCharts.find((c) => c.id === chart.shared_chart_id)!;
-          assert.equal(
-            `${source.type}${source.level}`,
-            `${chart.ladder_type}${chart.ladder_level}`
-          );
+          counts[meta.get(chart.shared_chart_id)!.category! as ChartCategory]++;
         }
+        assert.deepEqual(counts, { XX: 5, Phoenix: 2, Phoenix2: 2 });
       }
     });
 
@@ -257,7 +348,7 @@ describe('Tournaments', () => {
       const second = await createTournament({ year: 2026, month: 10 });
 
       assert.deepEqual(second, { id: first.id, created: false });
-      assert.lengthOf(await getPool(first.id), 24);
+      assert.lengthOf(await getPool(first.id), 36);
     });
 
     it("avoids the last two months' charts while candidates remain", async () => {
@@ -270,7 +361,129 @@ describe('Tournaments', () => {
         nov.some((c) => octIds.has(c.shared_chart_id)),
         'November repeats October'
       );
-      assert.lengthOf(dec, 24);
+      assert.lengthOf(dec, 36);
+    });
+
+    it('draws null-difficulty charts using their resolved level', async () => {
+      const p2s11 = phoenix2Charts.filter((c) => c.level === 11 && c.type === 'S');
+      const nullChart = p2s11.find((c) => c.interpolated === null)!;
+      const others = p2s11.filter((c) => c.id !== nullChart.id);
+      await db
+        .deleteFrom('chart_instances')
+        .where(
+          'shared_chart',
+          'in',
+          others.map((c) => c.id)
+        )
+        .execute();
+
+      const { id } = await createTournament({ year: 2026, month: 10 });
+      const meta = new Map((await chartPool().execute()).map((c) => [c.id, c]));
+      const easy = (await getPool(id)).filter((c) => c.code === 'Easy');
+      const drawn = easy.filter(
+        (c) =>
+          c.ladder_level === 11 &&
+          c.ladder_type === 'S' &&
+          meta.get(c.shared_chart_id)?.category === 'Phoenix2'
+      );
+      assert.deepEqual(
+        drawn.map((c) => c.shared_chart_id),
+        [nullChart.id]
+      );
+    });
+
+    it('returns the resolved difficulty and category of every pool chart', async () => {
+      const { id } = await createTournament({ year: 2026, month: 10 });
+      const tournament = await getTournament({ tournamentId: id });
+      const meta = new Map((await chartPool().execute()).map((c) => [c.id, c]));
+
+      for (const bracketConfig of TOURNAMENT_BRACKETS) {
+        const bracket = tournament!.brackets.find((b) => b.code === bracketConfig.code)!;
+        assert.lengthOf(bracket.charts, 9);
+        const counts = { XX: 0, Phoenix: 0, Phoenix2: 0 };
+        for (const chart of bracket.charts) {
+          const source = meta.get(chart.sharedChartId)!;
+          assert.equal(chart.category, source.category);
+          counts[chart.category! as ChartCategory]++;
+          const seeded = allCharts.find((c) => c.id === chart.sharedChartId)!;
+          const expected = seeded.interpolated ?? source.level!;
+          assert.closeTo(chart.difficulty!, expected, 0.001);
+        }
+        assert.deepEqual(counts, { XX: 5, Phoenix: 2, Phoenix2: 2 });
+      }
+    });
+
+    it('counts Phoenix, Phoenix2 and mixed-category S/D charts toward skill', async () => {
+      const t = '2026-09-10 12:00:00';
+      for (const i of [0, 1, 2]) {
+        await addResult(4, chartIn(phoenixCharts, 15, 'S', i), 960000, t);
+      }
+      for (const i of [1, 2]) {
+        await addResult(4, chartIn(phoenix2Charts, 15, 'S', i), 960000, t);
+      }
+      await addResult(4, 2001, 960000, t);
+
+      const { id } = await createTournament({ year: 2026, month: 10 });
+      assert.deepEqual((await getAssignments(id))[4], { skill: 15, code: 'Mid' });
+    });
+
+    it('leaves old months and their stored pools untouched', async () => {
+      const startDate = '2026-08-01 00:00:00';
+      const endDate = '2026-08-25 00:00:00';
+      const oldTournament = await db
+        .insertInto('tournaments')
+        .values({
+          name: 'August 2026',
+          start_date: sql`${startDate}`,
+          end_date: sql`${endDate}`,
+          state: 'Live',
+          created_at: new Date(),
+        })
+        .executeTakeFirstOrThrow();
+      const oldId = Number(oldTournament.insertId);
+      const oldCharts = poolCharts.slice(0, 6);
+      for (const bracket of TOURNAMENT_BRACKETS) {
+        const inserted = await db
+          .insertInto('tournament_brackets')
+          .values({
+            tournament_id: oldId,
+            code: bracket.code,
+            name: bracket.name,
+            min_id: bracket.minSkill,
+            max_id: bracket.maxSkill,
+            singles_count: 3,
+            doubles_count: 3,
+          })
+          .executeTakeFirstOrThrow();
+        await db
+          .insertInto('tournament_charts')
+          .values(
+            oldCharts.map((chart) => ({
+              tournament_id: oldId,
+              bracket_id: Number(inserted.insertId),
+              shared_chart_id: chart.id,
+              ladder_level: chart.level,
+              ladder_type: chart.type,
+            }))
+          )
+          .execute();
+      }
+
+      await createTournament({ year: 2026, month: 10 });
+
+      const oldPool = await getPool(oldId);
+      assert.lengthOf(oldPool, 24);
+      assert.deepEqual(
+        new Set(oldPool.map((c) => c.shared_chart_id)),
+        new Set(oldCharts.map((c) => c.id))
+      );
+      const old = await getTournament({ tournamentId: oldId });
+      for (const bracket of old!.brackets) {
+        assert.lengthOf(bracket.charts, 6);
+        assert.isTrue(
+          bracket.charts.every((chart) => chart.category === 'XX' && chart.difficulty !== null)
+        );
+      }
     });
 
     it('assigns every visible rated player a bracket from their 950k+ depth', async () => {
@@ -383,7 +596,7 @@ describe('Tournaments', () => {
       );
       assert.deepEqual(tournament!.playerBracket, { bracketId: bracket.id, skillLevel: null });
       assert.equal(bracket.playerCount, 5);
-      assert.lengthOf(bracket.charts, 6);
+      assert.lengthOf(bracket.charts, 9);
       assert.deepEqual(
         bracket.charts[0].instances.map((i) => i.mix),
         MIXES

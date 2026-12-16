@@ -1,4 +1,4 @@
-import { eligibleResults } from './eligibility';
+import { chartPool, eligibleResults } from './eligibility';
 import { canJoinBracket, rankLeaderboard } from './rules';
 import { db, type Transaction } from '@pumpking/database/db';
 import { SUPPORTED_MIXES } from '@pumpking/utils/mixes';
@@ -91,13 +91,15 @@ export const getTournament = async ({
     db
       .selectFrom('tournament_charts as tc')
       .innerJoin('shared_charts as sc', 'sc.id', 'tc.shared_chart_id')
+      .innerJoin(chartPool().as('pc'), 'pc.id', 'tc.shared_chart_id')
       .innerJoin('tracks as t', 't.id', 'sc.track')
       .select([
         'tc.bracket_id',
         'tc.shared_chart_id as sharedChartId',
         'tc.ladder_level as ladderLevel',
         'tc.ladder_type as ladderType',
-        'sc.interpolated_difficulty as difficulty',
+        'pc.category as category',
+        sql<number | null>`coalesce(sc.interpolated_difficulty, pc.level)`.as('difficulty'),
         't.full_name as trackName',
       ])
       .where('tc.tournament_id', '=', tournament.id)

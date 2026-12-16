@@ -68,14 +68,31 @@ const BracketView = ({ bracket, playerId }: { bracket: Bracket; playerId?: numbe
                     <Place place={index + 1} />
                   </Table.Td>
                   <Table.Td>
-                    <Anchor
-                      component={NavLink}
-                      to={routes.leaderboard.sharedChart.getPath({
-                        sharedChartId: chart.sharedChartId,
-                      })}
-                    >
-                      {chart.trackName}
-                    </Anchor>
+                    <Group gap="xs" wrap="nowrap">
+                      <Anchor
+                        component={NavLink}
+                        to={routes.leaderboard.sharedChart.getPath({
+                          sharedChartId: chart.sharedChartId,
+                        })}
+                      >
+                        {chart.trackName}
+                      </Anchor>
+                      {chart.category && (
+                        <Badge
+                          size="xs"
+                          variant="light"
+                          color={
+                            chart.category === 'XX'
+                              ? 'gray'
+                              : chart.category === 'Phoenix'
+                              ? 'orange'
+                              : 'pink'
+                          }
+                        >
+                          {chart.category}+
+                        </Badge>
+                      )}
+                    </Group>
                   </Table.Td>
                   <Table.Td>
                     <Group gap="xs" wrap="nowrap">

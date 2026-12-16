@@ -1,8 +1,10 @@
 export type BracketCode = 'Easy' | 'Mid' | 'High' | 'Top';
+export type ChartCategory = 'XX' | 'Phoenix' | 'Phoenix2';
 
 export interface LadderSlot {
   level: number;
   type: 'S' | 'D';
+  category: ChartCategory;
 }
 
 export interface BracketConfig {
@@ -20,12 +22,15 @@ export const TOURNAMENT_BRACKETS: BracketConfig[] = [
     minSkill: null,
     maxSkill: 14,
     ladder: [
-      { level: 11, type: 'S' },
-      { level: 11, type: 'S' },
-      { level: 12, type: 'S' },
-      { level: 12, type: 'S' },
-      { level: 13, type: 'S' },
-      { level: 13, type: 'S' },
+      { level: 11, type: 'S', category: 'XX' },
+      { level: 11, type: 'S', category: 'XX' },
+      { level: 12, type: 'S', category: 'XX' },
+      { level: 12, type: 'S', category: 'XX' },
+      { level: 13, type: 'S', category: 'XX' },
+      { level: 12, type: 'S', category: 'Phoenix' },
+      { level: 13, type: 'S', category: 'Phoenix' },
+      { level: 11, type: 'S', category: 'Phoenix2' },
+      { level: 13, type: 'S', category: 'Phoenix2' },
     ],
   },
   {
@@ -34,12 +39,15 @@ export const TOURNAMENT_BRACKETS: BracketConfig[] = [
     minSkill: 14,
     maxSkill: 17,
     ladder: [
-      { level: 14, type: 'S' },
-      { level: 14, type: 'D' },
-      { level: 15, type: 'S' },
-      { level: 15, type: 'S' },
-      { level: 16, type: 'S' },
-      { level: 16, type: 'S' },
+      { level: 14, type: 'S', category: 'XX' },
+      { level: 14, type: 'D', category: 'XX' },
+      { level: 15, type: 'S', category: 'XX' },
+      { level: 15, type: 'S', category: 'XX' },
+      { level: 16, type: 'S', category: 'XX' },
+      { level: 15, type: 'S', category: 'Phoenix' },
+      { level: 16, type: 'S', category: 'Phoenix' },
+      { level: 15, type: 'S', category: 'Phoenix2' },
+      { level: 16, type: 'D', category: 'Phoenix2' },
     ],
   },
   {
@@ -48,12 +56,15 @@ export const TOURNAMENT_BRACKETS: BracketConfig[] = [
     minSkill: 17,
     maxSkill: 20,
     ladder: [
-      { level: 17, type: 'S' },
-      { level: 17, type: 'D' },
-      { level: 18, type: 'S' },
-      { level: 18, type: 'D' },
-      { level: 19, type: 'S' },
-      { level: 19, type: 'D' },
+      { level: 17, type: 'S', category: 'XX' },
+      { level: 17, type: 'D', category: 'XX' },
+      { level: 18, type: 'S', category: 'XX' },
+      { level: 18, type: 'D', category: 'XX' },
+      { level: 19, type: 'S', category: 'XX' },
+      { level: 18, type: 'S', category: 'Phoenix' },
+      { level: 19, type: 'S', category: 'Phoenix' },
+      { level: 18, type: 'D', category: 'Phoenix2' },
+      { level: 19, type: 'D', category: 'Phoenix2' },
     ],
   },
   {
@@ -62,12 +73,15 @@ export const TOURNAMENT_BRACKETS: BracketConfig[] = [
     minSkill: 20,
     maxSkill: 28,
     ladder: [
-      { level: 20, type: 'S' },
-      { level: 20, type: 'D' },
-      { level: 21, type: 'S' },
-      { level: 21, type: 'D' },
-      { level: 22, type: 'S' },
-      { level: 22, type: 'D' },
+      { level: 20, type: 'S', category: 'XX' },
+      { level: 20, type: 'D', category: 'XX' },
+      { level: 21, type: 'S', category: 'XX' },
+      { level: 21, type: 'D', category: 'XX' },
+      { level: 22, type: 'S', category: 'XX' },
+      { level: 21, type: 'S', category: 'Phoenix' },
+      { level: 22, type: 'D', category: 'Phoenix' },
+      { level: 22, type: 'S', category: 'Phoenix2' },
+      { level: 21, type: 'D', category: 'Phoenix2' },
     ],
   },
 ];

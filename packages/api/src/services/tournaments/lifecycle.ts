@@ -1,4 +1,4 @@
-import { eligibleResults, poolChartIds } from './eligibility';
+import { chartPool, eligibleResults } from './eligibility';
 import { bracketForSkill, medalForRank, skillLevel } from './rules';
 import { getLiveStandings } from './tournament';
 import { db, type Transaction } from '@pumpking/database/db';
@@ -10,6 +10,7 @@ import {
   TOURNAMENT_BRACKETS,
   TOURNAMENT_END_DAY,
   TQ_QUALIFY_SCORE,
+  type ChartCategory,
   type LadderSlot,
 } from 'constants/tournaments';
 import { sql } from 'kysely';
@@ -44,18 +45,23 @@ interface Candidate {
   id: number;
   type: 'S' | 'D';
   level: number;
+  category: ChartCategory;
 }
 
 const drawPool = (ladder: LadderSlot[], candidates: Candidate[], recent: Set<number>) => {
   const used = new Set<number>();
   return ladder.map((slot) => {
     const options = candidates.filter(
-      (c) => c.type === slot.type && c.level === slot.level && !used.has(c.id)
+      (c) =>
+        c.category === slot.category &&
+        c.type === slot.type &&
+        c.level === slot.level &&
+        !used.has(c.id)
     );
     const fresh = options.filter((c) => !recent.has(c.id));
     const chart = _.sample(fresh.length ? fresh : options);
     if (!chart) {
-      throw new Error(`No pool charts left for ${slot.type}${slot.level}`);
+      throw new Error(`No pool charts left for ${slot.category} ${slot.type}${slot.level}`);
     }
     used.add(chart.id);
     return { ...slot, sharedChartId: chart.id };
@@ -70,10 +76,10 @@ const getPlayerSkills = async (startDate: string, trx: Transaction) => {
     },
     trx
   )
-    .innerJoin('shared_charts as sc', 'sc.id', 'r.shared_chart')
-    .select(['p.id', sql<number>`floor(sc.interpolated_difficulty)`.as('level')])
-    .where('sc.id', 'in', poolChartIds(trx))
-    .groupBy(['p.id', 'sc.id'])
+    .innerJoin(chartPool(trx).as('pc'), 'pc.id', 'r.shared_chart')
+    .select(['p.id', 'pc.level'])
+    .where('pc.level', 'is not', null)
+    .groupBy(['p.id', 'pc.id', 'pc.level'])
     .having(sql`max(r.score_phoenix)`, '>=', TQ_QUALIFY_SCORE)
     .execute();
 
@@ -111,14 +117,16 @@ export const createTournament = async ({ year, month }: { year: number; month: n
       .executeTakeFirstOrThrow();
     const tournamentId = Number(insertId);
 
-    const candidates = (
-      await trx
-        .selectFrom('shared_charts')
-        .select(['id', 'type', sql<number>`floor(interpolated_difficulty)`.as('level')])
-        .where('id', 'in', poolChartIds(trx))
-        .where('interpolated_difficulty', 'is not', null)
-        .execute()
-    ).map((c) => ({ id: c.id, type: c.type as 'S' | 'D', level: Number(c.level) }));
+    const candidates: Candidate[] = [];
+    for (const chart of await chartPool(trx).execute()) {
+      if (chart.level === null || chart.category === null) continue;
+      candidates.push({
+        id: chart.id,
+        type: chart.type as 'S' | 'D',
+        level: Number(chart.level),
+        category: chart.category,
+      });
+    }
 
     const recent = await trx
       .selectFrom('tournament_charts as tc')
