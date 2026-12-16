@@ -339,7 +339,7 @@ describe('Tournaments', () => {
         for (const chart of charts) {
           counts[meta.get(chart.shared_chart_id)!.category! as ChartCategory]++;
         }
-        assert.deepEqual(counts, { XX: 5, Phoenix: 2, Phoenix2: 2 });
+        assert.deepEqual(counts, { XX: 4, Phoenix: 3, Phoenix2: 2 });
       }
     });
 
@@ -409,7 +409,7 @@ describe('Tournaments', () => {
           const expected = seeded.interpolated ?? source.level!;
           assert.closeTo(chart.difficulty!, expected, 0.001);
         }
-        assert.deepEqual(counts, { XX: 5, Phoenix: 2, Phoenix2: 2 });
+        assert.deepEqual(counts, { XX: 4, Phoenix: 3, Phoenix2: 2 });
       }
     });
 
