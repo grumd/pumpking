@@ -425,8 +425,8 @@ describe('Tournaments', () => {
           const source = meta.get(chart.sharedChartId)!;
           assert.equal(chart.category, source.category);
           counts[chart.category! as ChartCategory]++;
-          const seeded = allCharts.find((c) => c.id === chart.sharedChartId)!;
-          const expected = seeded.interpolated ?? source.level!;
+          const seeded = allCharts.find((c) => c.id === chart.sharedChartId);
+          const expected = seeded?.interpolated ?? source.level!;
           assert.closeTo(chart.difficulty!, expected, 0.001);
         }
         assert.deepEqual(counts, { XX: 4, Phoenix: 3, Phoenix2: 2 });
