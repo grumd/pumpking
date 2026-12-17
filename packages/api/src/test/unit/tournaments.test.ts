@@ -223,6 +223,26 @@ describe('Tournaments', () => {
     });
   });
 
+  describe('ladder', () => {
+    it('spreads every category across the bracket level range, centered on the bracket', () => {
+      for (const bracket of TOURNAMENT_BRACKETS) {
+        const levels = bracket.ladder.map((slot) => slot.level);
+        const min = Math.min(...levels);
+        const max = Math.max(...levels);
+        assert.equal(max - min, 2, `${bracket.code} level range`);
+        for (const category of ['XX', 'Phoenix', 'Phoenix2'] as const) {
+          const catLevels = bracket.ladder
+            .filter((slot) => slot.category === category)
+            .map((slot) => slot.level);
+          assert.equal(Math.min(...catLevels), min, `${bracket.code} ${category} min`);
+          assert.equal(Math.max(...catLevels), max, `${bracket.code} ${category} max`);
+          const mean = catLevels.reduce((a, b) => a + b, 0) / catLevels.length;
+          assert.equal(mean, (min + max) / 2, `${bracket.code} ${category} mean`);
+        }
+      }
+    });
+  });
+
   describe('lifecycle', () => {
     beforeEach(seedPool);
 
